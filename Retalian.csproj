@@ -9,9 +9,16 @@
     <RootNamespace>Retalian</RootNamespace>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <ApplicationIcon>Assets\retalian.ico</ApplicationIcon>
+    <!-- 随包内置的 7-Zip 引擎目录：发布时按 RuntimeIdentifier，普通构建按本机 SDK RID -->
+    <Bundled7zRid Condition="'$(Bundled7zRid)' == '' and '$(RuntimeIdentifier)' != ''">$(RuntimeIdentifier)</Bundled7zRid>
+    <Bundled7zRid Condition="'$(Bundled7zRid)' == ''">$(NETCoreSdkRuntimeIdentifier)</Bundled7zRid>
   </PropertyGroup>
   <ItemGroup>
-    <Content Include="Assets/**" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="Assets/retalian.ico" CopyToOutputDirectory="PreserveNewest" />
+    <!-- 7-Zip 引擎必须保持为独立文件（被单文件打包后 Find7z 找不到），不进单文件包 -->
+    <Content Include="Assets/7z/$(Bundled7zRid)/*" Link="Assets/7z/%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"
+             ExcludeFromSingleFile="true" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="11.3.22" />

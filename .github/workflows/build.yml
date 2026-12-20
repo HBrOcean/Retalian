@@ -1,4 +1,4 @@
-name: build-windows
+name: build
 
 on:
   push:
@@ -12,8 +12,25 @@ permissions:
   contents: write
 
 jobs:
-  windows:
-    runs-on: windows-latest
+  build:
+    name: ${{ matrix.rid }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+          - os: windows-latest
+            rid: win-arm64
+          - os: ubuntu-latest
+            rid: linux-x64
+          - os: ubuntu-latest
+            rid: linux-arm64
+          - os: macos-latest
+            rid: osx-arm64
+          - os: macos-latest
+            rid: osx-x64
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
 
@@ -21,28 +38,39 @@ jobs:
         with:
           dotnet-version: '8.0.x'
 
-      - name: Publish (win-x64, self-contained single file)
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.x'
+
+      - name: Publish (${{ matrix.rid }})
         run: >
-          dotnet publish -c Release -r win-x64 --self-contained true
+          dotnet publish -c Release -r ${{ matrix.rid }} --self-contained true
           -p:PublishSingleFile=true
           -p:IncludeNativeLibrariesForSelfExtract=true
           -p:EnableCompressionInSingleFile=true
-          -o publish/win-x64
+          -o publish/${{ matrix.rid }}
 
-      - name: Zip
-        shell: pwsh
-        run: Compress-Archive -Path publish/win-x64 -DestinationPath publish/Retalian-win-x64.zip -Force
+      - name: Package (${{ matrix.rid }})
+        run: python tools/package.py ${{ matrix.rid }} publish/${{ matrix.rid }} publish/out
 
       - uses: actions/upload-artifact@v7
         with:
-          name: Retalian-win-x64
-          path: |
-            publish/win-x64
-            publish/Retalian-win-x64.zip
+          name: Retalian-${{ matrix.rid }}
+          path: publish/out/*
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: Retalian-*
+          path: dist
+          merge-multiple: true
 
       - name: Release
-        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v3
         with:
-          files: publish/Retalian-win-x64.zip
+          files: dist/*
           generate_release_notes: true

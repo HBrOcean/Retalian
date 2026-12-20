@@ -17,6 +17,7 @@
 | **搜索过滤** | 列表右上角搜索框实时过滤文件名 |
 | **解压进度** | 解析 7-Zip 的 `-bsp1` 进度输出（`\r` / `\b` 分段），底部进度条 + 当前文件状态，解压中可随时点「取消」中断 |
 | **支持格式** | zip / 7z / rar（含 RAR5）/ tar / gz / tgz / bz2 / xz / msi / cab / iso 等 7-Zip 支持的格式 |
+| **多平台打包** | Windows（x64 / arm64）、Linux（x64 / arm64）、macOS（x64 / arm64）各自独立成包，包内已内置对应平台的 7-Zip 引擎 |
 
 ## 运行
 
@@ -30,30 +31,46 @@ dotnet build -c Release                 # 编译 Release
 
 > Linux 无显卡环境（Xvfb / 远程桌面）下程序会自动切到 X11 软件渲染，避免黑屏。
 
-## 发布 Windows 可执行文件
+## 多平台打包
+
+每个平台/架构单独一个包，均自带对应的 7-Zip 引擎，目标机无需安装 .NET 或 7-Zip：
+
+| RID | 包 | 内容 | 内置 7-Zip 引擎 |
+|---|---|---|---|
+| win-x64 / win-arm64 | `Retalian-<rid>.zip` | `Retalian/`（exe + `Assets/`） | `7z.exe` + `7z.dll`（24.09；ARM64 为 26.06 原生版） |
+| linux-x64 / linux-arm64 | `Retalian-<rid>.tar.gz` | `Retalian/`（可执行文件 + `Assets/`） | `7zzs` 静态版（26.06） |
+| osx-x64 / osx-arm64 | `Retalian-<rid>.zip` | `Retalian.app`（未签名） | `7zz`（26.06） |
+
+本地一键打包全部平台（产物在 `publish\out` 或 `publish/out`）：
+
+```bat
+tools\package_all.bat
+```
 
 ```bash
-# 自包含单文件（目标机无需装 .NET，约 70~90 MB）
+tools/package_all.sh
+```
+
+也可以单独打包某个 RID：
+
+```bash
 dotnet publish -c Release -r win-x64 --self-contained true ^
   -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true ^
   -p:EnableCompressionInSingleFile=true -o publish\win-x64
-
-# 或框架依赖（更小，目标机需 .NET 8 运行时）
-dotnet publish -c Release -r win-x64 --self-contained false ^
-  -p:PublishSingleFile=true -o publish\win-x64-fd
+python tools\package.py win-x64 publish\win-x64 publish\out
 ```
 
-也可以直接运行 `tools\publish_win.bat`（发布 + 打 zip 一步到位）。
-发布目录里的 `Assets\` 文件夹（内含 `7z.exe` / `7z.dll`）需要和 exe 放在一起，不要删。
+> 程序目录里的 `Assets/` 文件夹（内含 7-Zip 引擎）需要和可执行文件放在一起，不要删。
+> macOS 包内的 `Retalian.app` 未签名，首次打开需右键 → 打开（或执行 `xattr -dr com.apple.quarantine Retalian.app`）放行。
 
-GitHub Actions 已配置在 `.github/workflows/build.yml`：push 到 `main` 自动构建，
-打 `v*` 标签会自动创建 Release 并附 `Retalian-win-x64.zip`。
+GitHub Actions（`.github/workflows/build.yml`）以矩阵方式在对应系统上构建全部 6 个平台包：
+push 到 `main` 产出各平台构建工件；打 `v*` 标签会额外创建 Release 并附上全部 6 个包。
 
 ## 7-Zip 引擎查找顺序
 
 1. 环境变量 `RETALIAN_7Z`（兼容旧名 `PEEL_7Z`）指向的 7z 可执行文件
-2. 程序目录 `Assets/7z/7z.exe`（已随仓库内置 Windows 版 7z.exe + 7z.dll）
-3. `PATH` 中的 `7z` / `7zz` / `7za`
+2. 程序目录 `Assets/7z/` 下随包内置的引擎（Windows 为 `7z.exe` + `7z.dll`，Linux 为 `7zzs`，macOS 为 `7zz`）
+3. `PATH` 中的 `7z` / `7zz` / `7zzs` / `7za`
 4. Windows 下 `Program Files\7-Zip\7z.exe`
 
 ## 项目结构
@@ -69,10 +86,13 @@ Retalian/
 │  └─ ArchiveEngine.cs        7-Zip 封装：列表解析（-slt）、解压与进度
 ├─ Assets/
 │  ├─ retalian.ico            应用图标
-│  └─ 7z/                     7z.exe + 7z.dll（Windows）
+│  └─ 7z/                     随包 7-Zip 引擎（按 RID 分目录：win-* / linux-* / osx-*）
 ├─ docs/screenshots/          运行截图
-├─ tools/publish_win.bat      Windows 一键发布
-└─ .github/workflows/build.yml
+├─ tools/
+│  ├─ package.py              按平台组装发布包（zip / tar.gz / Retalian.app）
+│  ├─ package_all.bat         本地一键打包全部平台（Windows）
+│  └─ package_all.sh          本地一键打包全部平台（Linux / macOS）
+└─ .github/workflows/build.yml  多平台矩阵构建；v* 标签自动发 Release
 ```
 
 ## 前身：Python 版 Peel

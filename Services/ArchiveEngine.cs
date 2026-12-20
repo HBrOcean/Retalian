@@ -87,7 +87,7 @@ public sealed class ArchiveEngine
 
         var names = OperatingSystem.IsWindows()
             ? new[] { "7z.exe", "7zz.exe" }
-            : new[] { "7z", "7zz", "7za" };
+            : new[] { "7z", "7zz", "7zzs", "7za" };
 
         var baseDir = AppContext.BaseDirectory;
         foreach (var name in names)
