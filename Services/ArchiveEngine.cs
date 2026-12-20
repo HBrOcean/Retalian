@@ -11,7 +11,6 @@ public sealed class ArchiveEntry
     public bool IsDir { get; init; }
     public bool Encrypted { get; init; }
     public string SizeText => FormatSize(Size);
-    public string Name => RelPath.Contains('/') ? RelPath[(RelPath.LastIndexOf('/') + 1)..] : RelPath;
 
     public static string FormatSize(long n)
     {
@@ -67,14 +66,18 @@ public sealed class ArchiveEngine
 {
     private static readonly Regex PctRe = new(@"(\d{1,3})%", RegexOptions.Compiled);
 
+    static ArchiveEngine()
+    {
+        // .NET Core 默认不含 GBK 等代码页，注册后才能解码中文 Windows 上的非 UTF-8 输出
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+    }
+
     public string? Exe { get; }
 
     public ArchiveEngine()
     {
         Exe = Find7z();
     }
-
-    public string Describe() => Exe == null ? "未找到 7-Zip 引擎" : $"7-Zip（{Path.GetFileName(Exe)}）";
 
     private static string? Find7z()
     {
@@ -289,7 +292,7 @@ public sealed class ArchiveEngine
                 if (tail.Count > 60) tail.RemoveAt(0);
             }
 
-            var buf = new byte[512];
+            var buf = new byte[4096];
             var stream = p.StandardOutput.BaseStream;
             while (true)
             {

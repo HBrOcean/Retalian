@@ -16,6 +16,7 @@ public partial class MainWindow : Window
     private string? _currentPath;
     private bool _working;
     private CancellationTokenSource? _cts;
+    private CancellationTokenSource? _loadCts;
     private List<ArchiveEntry> _allEntries = new();
 
     public MainWindow()
@@ -23,7 +24,6 @@ public partial class MainWindow : Window
         InitializeComponent();
 
         AddHandler(DragDrop.DragEnterEvent, OnDragEnter);
-        AddHandler(DragDrop.DragLeaveEvent, OnDragLeave);
         AddHandler(DragDrop.DropEvent, OnDrop);
 
         // 支持命令行直接打开：Retalian --open <压缩包>
@@ -101,15 +101,13 @@ public partial class MainWindow : Window
     // ---------------------------------------------------------------- 拖放
     private void OnDragEnter(object? sender, DragEventArgs e)
     {
-        var files = e.Data.GetFiles();
-        e.DragEffects = files != null && files.Any() ? DragDropEffects.Copy : DragDropEffects.None;
+        var files = e.DataTransfer?.TryGetFiles();
+        e.DragEffects = files is { Length: > 0 } ? DragDropEffects.Copy : DragDropEffects.None;
     }
-
-    private void OnDragLeave(object? sender, DragEventArgs e) { }
 
     private async void OnDrop(object? sender, DragEventArgs e)
     {
-        var files = e.Data.GetFiles();
+        var files = e.DataTransfer?.TryGetFiles();
         if (files == null) return;
         foreach (var f in files)
         {
@@ -134,7 +132,19 @@ public partial class MainWindow : Window
 
     private async Task LoadFileAsync(string path)
     {
+        if (_working)
+        {
+            StatusText.Text = "正在解压，请先取消或等待完成";
+            return;
+        }
+
+        // 取消上一次尚未完成的读取，避免快速连续打开时结果互相覆盖
+        _loadCts?.Cancel();
+        var loadCts = new CancellationTokenSource();
+        _loadCts = loadCts;
+
         _currentPath = path;
+        _info = null;
         EmptyPanel.IsVisible = false;
         LoadedPanel.IsVisible = true;
 
@@ -142,6 +152,7 @@ public partial class MainWindow : Window
         ChipFmt.Text = "读取中…";
         ChipSize.Text = "";
         ChipCount.Text = "";
+        ChipEnc.IsVisible = false;
         CountChip.Text = "…";
         StatusText.Text = "正在读取压缩包…";
         OutPathBox.Text = DefaultOutDir(path);
@@ -150,23 +161,28 @@ public partial class MainWindow : Window
         EntryList.ItemsSource = null;
         Progress.IsVisible = false;
         Progress.Value = 0;
+        ExtractButton.IsEnabled = false;
 
-        var info = await _engine.ListAsync(path);
+        var info = await _engine.ListAsync(path, loadCts.Token);
+        if (!ReferenceEquals(_loadCts, loadCts) || loadCts.IsCancellationRequested) return;
         _info = info;
 
         if (!string.IsNullOrEmpty(info.Error))
         {
             ChipFmt.Text = "—";
+            CountChip.Text = "0 项";
             StatusText.Text = info.Error;
             return;
         }
 
         ChipFmt.Text = info.Label;
+        ChipEnc.IsVisible = info.HasEncrypted;
         ChipSize.Text = ArchiveEntry.FormatSize(info.PhysicalSize);
         ChipCount.Text = $"{info.FileCount} 个文件";
         _allEntries = info.Entries.Where(e => !e.IsDir).ToList();
         EntryList.ItemsSource = _allEntries;
         CountChip.Text = $"{_allEntries.Count} 项";
+        ExtractButton.IsEnabled = true;
         StatusText.Text = $"准备就绪 · 解压后共 {ArchiveEntry.FormatSize(info.TotalSize)}";
     }
 
@@ -214,6 +230,8 @@ public partial class MainWindow : Window
 
         _working = true;
         ExtractButton.IsEnabled = false;
+        CancelButton.IsVisible = true;
+        CancelButton.IsEnabled = true;
         Progress.IsVisible = true;
         Progress.Value = 0;
         StatusText.Text = "正在解压…";
@@ -244,12 +262,24 @@ public partial class MainWindow : Window
         finally
         {
             _working = false;
-            ExtractButton.IsEnabled = true;
+            _cts.Dispose();
+            _cts = null;
+            CancelButton.IsVisible = false;
+            ExtractButton.IsEnabled = _info != null && string.IsNullOrEmpty(_info.Error);
         }
+    }
+
+    private void Cancel_Click(object? sender, RoutedEventArgs e)
+    {
+        if (!_working || _cts == null) return;
+        CancelButton.IsEnabled = false;
+        StatusText.Text = "正在取消…";
+        _cts.Cancel();
     }
 
     protected override void OnClosing(WindowClosingEventArgs e)
     {
+        try { _loadCts?.Cancel(); } catch { /* ignore */ }
         try { _cts?.Cancel(); } catch { /* ignore */ }
         base.OnClosing(e);
     }

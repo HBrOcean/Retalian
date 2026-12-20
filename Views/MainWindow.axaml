@@ -208,6 +208,7 @@
                          TextTrimming="CharacterEllipsis"/>
               <StackPanel Orientation="Horizontal" Spacing="6">
                 <Border Classes="chipacc"><TextBlock x:Name="ChipFmt" Text="—"/></Border>
+                <Border x:Name="ChipEnc" Classes="chipacc" IsVisible="False"><TextBlock Text="已加密"/></Border>
                 <Border Classes="chip"><TextBlock x:Name="ChipSize" Text=""/></Border>
                 <Border Classes="chip"><TextBlock x:Name="ChipCount" Text=""/></Border>
               </StackPanel>
@@ -262,6 +263,8 @@
                 <ProgressBar x:Name="Progress" Width="200" Height="6" Minimum="0" Maximum="100"
                              Value="0" IsVisible="False" VerticalAlignment="Center"
                              Foreground="#B0603A" Background="#EDE7DD" CornerRadius="3"/>
+                <Button x:Name="CancelButton" Content="取消" Classes="ghost" Click="Cancel_Click"
+                        IsVisible="False" MinWidth="72" HorizontalContentAlignment="Center"/>
                 <Button x:Name="ExtractButton" Content="解压" Classes="primary" Click="Extract_Click"
                         MinWidth="104" HorizontalContentAlignment="Center"/>
               </StackPanel>
