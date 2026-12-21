@@ -7,6 +7,7 @@
     <LangVersion>latest</LangVersion>
     <AssemblyName>Retalian</AssemblyName>
     <RootNamespace>Retalian</RootNamespace>
+    <Version>1.0.0.2</Version>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <ApplicationIcon>Assets\retalian.ico</ApplicationIcon>
     <!-- 随包内置的 7-Zip 引擎目录：发布时按 RuntimeIdentifier，普通构建按本机 SDK RID -->

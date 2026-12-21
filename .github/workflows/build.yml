@@ -42,6 +42,29 @@ jobs:
         with:
           python-version: '3.x'
 
+      - name: Resolve version
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" && "${GITHUB_REF_NAME}" == v* ]]; then
+            echo "RETALIAN_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Ensure installer tools
+        shell: bash
+        run: |
+          case "${{ matrix.rid }}" in
+            win-*)
+              if [ ! -f "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" ]; then
+                choco install innosetup -y --no-progress
+              fi
+              ;;
+            linux-*)
+              if ! command -v rpmbuild >/dev/null; then
+                sudo apt-get update && sudo apt-get install -y rpm
+              fi
+              ;;
+          esac
+
       - name: Publish (${{ matrix.rid }})
         run: >
           dotnet publish -c Release -r ${{ matrix.rid }} --self-contained true
@@ -51,7 +74,7 @@ jobs:
           -o publish/${{ matrix.rid }}
 
       - name: Package (${{ matrix.rid }})
-        run: python tools/package.py ${{ matrix.rid }} publish/${{ matrix.rid }} publish/out
+        run: python tools/package.py ${{ matrix.rid }} publish/${{ matrix.rid }} publish/out --installers
 
       - uses: actions/upload-artifact@v7
         with:
