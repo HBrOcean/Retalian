@@ -7,7 +7,7 @@ usage: package.py <rid> <publish_dir> <out_dir> [--installers]
 Portable archives:
   win-*    -> Retalian-<rid>.zip        (Retalian/Retalian.exe + Assets/, bundled 7z.exe + 7z.dll)
   linux-*  -> Retalian-<rid>.tar.gz     (Retalian/Retalian + Assets/, bundled static 7zzs)
-  osx-*    -> Retalian-<rid>.zip        (Retalian.app/Contents/{Info.plist,MacOS/...}, bundled 7zz)
+  osx-*    -> Retalian-<rid>.zip        (Retalian.app/Contents/{Info.plist,MacOS/Retalian,Resources/Assets/...}, bundled 7zz)
 
 Installers (--installers 仅在宿主系统与目标平台一致时构建，其他平台打印提示后跳过):
   win-*    -> Retalian-<rid>-setup.exe  (Inno Setup，需要 ISCC.exe)
@@ -248,17 +248,22 @@ def adhoc_sign_app(app_dir: Path, rid: str):
     codesign = shutil.which("codesign")
     if not codesign:
         return
-    engine = app_dir / "Contents" / "MacOS" / "Assets" / "7z" / ENGINES[rid]
+    engine = app_dir / "Contents" / "Resources" / "Assets" / "7z" / ENGINES[rid]
     main = app_dir / "Contents" / "MacOS" / APP
     for target in (engine, main, app_dir):
         run_tool([codesign, "--force", "--sign", "-", str(target)])
 
 
 def stage_macos_app(files, stage_root: Path, rid: str, version: str, work_dir: Path):
-    """在 stage_root 下生成 Retalian.app，返回 (app_dir, [(磁盘路径, 归档路径, 权限)])。"""
+    """在 stage_root 下生成标准布局的 Retalian.app，返回 (app_dir, [(磁盘路径, 归档路径, 权限)])。
+
+    Contents/MacOS 只放主可执行文件，Assets/ 与图标等资源放 Contents/Resources
+    （codesign 要求 MacOS 目录里不能混入非代码文件）。
+    """
     app_dir = stage_root / f"{APP}.app"
     contents = app_dir / "Contents"
     macos_dir = contents / "MacOS"
+    resources_dir = contents / "Resources"
     entries = []
 
     icns = make_icns(work_dir) if sys.platform == "darwin" else None
@@ -266,16 +271,21 @@ def stage_macos_app(files, stage_root: Path, rid: str, version: str, work_dir: P
     write_file(plist_path, render_mac_plist(version, icns is not None).encode("utf-8"), MOD_FILE)
     entries.append((plist_path, f"{APP}.app/Contents/Info.plist", MOD_FILE))
     if icns is not None:
-        icns_path = contents / "Resources" / f"{APP}.icns"
+        icns_path = resources_dir / f"{APP}.icns"
         write_file(icns_path, icns, MOD_FILE)
         entries.append((icns_path, f"{APP}.app/Contents/Resources/{APP}.icns", MOD_FILE))
 
     for src, rel, mode in files:
-        dst = macos_dir / rel
+        if rel == APP:
+            dst = macos_dir / rel
+            arcname = f"{APP}.app/Contents/MacOS/{rel}"
+        else:
+            dst = resources_dir / rel
+            arcname = f"{APP}.app/Contents/Resources/{rel}"
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(src, dst)
         chmod(dst, mode)
-        entries.append((dst, f"{APP}.app/Contents/MacOS/{rel}", mode))
+        entries.append((dst, arcname, mode))
 
     if sys.platform == "darwin":
         adhoc_sign_app(app_dir, rid)
@@ -370,7 +380,6 @@ Release: 1
 Summary: Minimal archive extractor
 License: Unspecified
 URL: https://github.com/HBrOcean/Retalian
-BuildArch: {arch}
 AutoReqProv: no
 Requires: libX11, libICE, libSM, fontconfig, freetype, libicu
 
@@ -393,10 +402,12 @@ cp -a {root}/usr %{{buildroot}}/
 """
         spec_path = top / "SPECS" / "retalian.spec"
         spec_path.write_text(spec, encoding="utf-8")
-        run_tool([rpmbuild, "-bb", "--define", f"_topdir {top}", str(spec_path)])
-        rpms = sorted((top / "RPMS").rglob("*.rpm"))
+        # 目标架构通过 --target 传入（不写 BuildArch）：x86_64 宿主也能打 aarch64 包
+        run_tool([rpmbuild, "-bb", "--target", arch, "--define", f"_topdir {top}", str(spec_path)])
+        rpms = sorted((top / "RPMS").rglob(f"*.{arch}.rpm"))
         if not rpms:
-            sys.exit("rpmbuild did not produce an rpm")
+            found = sorted(p.name for p in (top / "RPMS").rglob("*.rpm"))
+            sys.exit(f"rpmbuild did not produce a {arch} rpm (found: {found or 'none'})")
         shutil.copyfile(rpms[0], out_file)
     if not out_file.is_file():
         sys.exit(f"rpm not produced: {out_file}")

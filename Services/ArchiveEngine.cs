@@ -90,12 +90,21 @@ public sealed class ArchiveEngine
             : new[] { "7z", "7zz", "7zzs", "7za" };
 
         var baseDir = AppContext.BaseDirectory;
-        foreach (var name in names)
+        var assetRoots = new List<string> { baseDir };
+        if (OperatingSystem.IsMacOS())
         {
-            foreach (var rel in new[] { Path.Combine("Assets", "7z", name), Path.Combine("7z", name) })
+            // .app 标准布局：可执行文件在 Contents/MacOS，随包资源在 Contents/Resources
+            assetRoots.Add(Path.GetFullPath(Path.Combine(baseDir, "..", "Resources")));
+        }
+        foreach (var root in assetRoots)
+        {
+            foreach (var name in names)
             {
-                var p = Path.Combine(baseDir, rel);
-                if (File.Exists(p)) return p;
+                foreach (var rel in new[] { Path.Combine("Assets", "7z", name), Path.Combine("7z", name) })
+                {
+                    var p = Path.Combine(root, rel);
+                    if (File.Exists(p)) return p;
+                }
             }
         }
 
