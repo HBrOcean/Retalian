@@ -22,11 +22,13 @@
 ## 运行
 
 需要 [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)（Windows / Linux / macOS 均可）。
+项目默认启用**自包含（Self-Contained）**：构建、运行、发布出来的程序都自带 .NET 运行时，**目标电脑无需安装 .NET 或 7-Zip**（SDK 只在开发机上需要）。
 
 ```bash
 dotnet run                              # 启动，进入空态（拖入或选择文件）
 dotnet run -- --open D:\demo.zip        # 启动并直接打开某个压缩包
-dotnet build -c Release                 # 编译 Release
+dotnet build -c Release                 # 编译 Release（自包含，产物在 bin/Release/net8.0/<rid>/）
+dotnet publish -c Release -o publish/app  # 默认发布为自包含单文件 exe（约 45 MB）
 ```
 
 > Linux 无显卡环境（Xvfb / 远程桌面）下程序会自动切到 X11 软件渲染，避免黑屏。

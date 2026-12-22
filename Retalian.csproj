@@ -8,6 +8,12 @@
     <AssemblyName>Retalian</AssemblyName>
     <RootNamespace>Retalian</RootNamespace>
     <Version>1.0.0.2</Version>
+    <!-- 默认自包含 + 单文件：构建、运行、发布的产物都内置 .NET 运行时，目标机无需安装 .NET -->
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">$(NETCoreSdkRuntimeIdentifier)</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <BuiltInComInteropSupport>true</BuiltInComInteropSupport>
     <ApplicationIcon>Assets\retalian.ico</ApplicationIcon>
     <!-- 随包内置的 7-Zip 引擎目录：发布时按 RuntimeIdentifier，普通构建按本机 SDK RID -->
