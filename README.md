@@ -11,7 +11,7 @@
 | | |
 |---|---|
 | **拖动窗口** | 自定义无边框标题栏，按住标题栏任意空白处即可拖动窗口；双击切换最大化；右上角最小化 / 最大化 / 关闭 |
-| **打开电脑里的文件** | ① 空态整块投放区 / 「选择文件」按钮调起系统文件选择器；② 把压缩包直接**拖进窗口**（Drag & Drop）；③ 命令行 `Retalian --open <路径>` |
+| **打开电脑里的文件** | ① 空态整块投放区 / 「选择文件」按钮调起系统文件选择器；② 把压缩包直接**拖进窗口**（Drag & Drop）；③ **双击关联的压缩包**或在「打开方式」里选 Retalian，启动后自动载入该文件；④ 命令行 `Retalian --open <路径>` 或直接 `Retalian <路径>` |
 | **选择解压位置** | 底部「解压到」输入框默认为压缩包同名目录，可手动修改或点「浏览」调起系统文件夹选择器 |
 | **内容预览** | 列表展示压缩包内每个文件的相对路径与大小，顶部徽章显示格式 / 加密标记 / 压缩大小 / 文件数 / 解压后大小 |
 | **搜索过滤** | 列表右上角搜索框实时过滤文件名 |
@@ -39,9 +39,9 @@ dotnet publish -c Release -o publish/app  # 默认发布为自包含单文件 ex
 
 | 平台 | 安装包 | 说明 |
 |---|---|---|
-| Windows x64 / ARM64 | `Retalian-win-x64-setup.exe` / `Retalian-win-arm64-setup.exe` | Inno Setup 安装向导（简体中文 / English）：默认装到 Program Files（也可选仅当前用户）、创建开始菜单快捷方式（桌面图标可选）、带卸载程序（在「设置 → 应用」中卸载） |
-| Linux x64 / ARM64 | `Retalian-linux-<arch>.deb` / `Retalian-linux-<arch>.rpm` | 安装到 `/usr/lib/retalian`，提供 `retalian` 命令、桌面菜单入口与 16–256px 图标。安装：`sudo apt install ./Retalian-linux-x64.deb` 或 `sudo dnf install ./Retalian-linux-x64.rpm` |
-| macOS x64 / ARM64 | `Retalian-osx-x64.dmg` / `Retalian-osx-arm64.dmg` | 打开 DMG 把 `Retalian.app` 拖进「应用程序」。应用为 ad-hoc 签名（未公证），首次打开需右键 → 打开（或执行 `xattr -dr com.apple.quarantine /Applications/Retalian.app`） |
+| Windows x64 / ARM64 | `Retalian-win-x64-setup.exe` / `Retalian-win-arm64-setup.exe` | Inno Setup 安装向导（简体中文 / English）：默认装到 Program Files（也可选仅当前用户）、创建开始菜单快捷方式（桌面图标可选）、**文件关联**（注册到「打开方式」并把 .zip / .7z / .rar 等设为 Retalian，安装时可取消；若系统保留原有默认程序，右键 → 打开方式 → 选择 Retalian 并勾选“始终使用”）、带卸载程序（在「设置 → 应用」中卸载） |
+| Linux x64 / ARM64 | `Retalian-linux-<arch>.deb` / `Retalian-linux-<arch>.rpm` | 安装到 `/usr/lib/retalian`，提供 `retalian` 命令、桌面菜单入口、压缩包 MIME 类型关联与 16–256px 图标。安装：`sudo apt install ./Retalian-linux-x64.deb` 或 `sudo dnf install ./Retalian-linux-x64.rpm` |
+| macOS x64 / ARM64 | `Retalian-osx-x64.dmg` / `Retalian-osx-arm64.dmg` | 打开 DMG 把 `Retalian.app` 拖进「应用程序」；应用声明支持压缩包文档类型并处理系统文件打开事件，在 Finder 中双击压缩包或在「打开方式」里选择 Retalian 都会自动载入。应用为 ad-hoc 签名（未公证），首次打开需右键 → 打开（或执行 `xattr -dr com.apple.quarantine /Applications/Retalian.app`） |
 
 ### 绿色版压缩包
 

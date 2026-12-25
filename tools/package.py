@@ -62,6 +62,7 @@ Exec=retalian --open %f
 Icon=retalian
 Terminal=false
 Categories=Utility;Archiving;
+MimeType=application/zip;application/x-7z-compressed;application/vnd.rar;application/x-rar-compressed;application/x-tar;application/gzip;application/x-compressed-tar;application/x-bzip2;application/x-xz;application/vnd.ms-cab-compressed;application/x-iso9660-image;
 StartupWMClass=Retalian
 """
 
@@ -185,6 +186,27 @@ def render_mac_plist(version: str, have_icon: bool) -> str:
   <key>CFBundleDisplayName</key><string>{APP}</string>
   <key>CFBundleExecutable</key><string>{APP}</string>
 {icon_key}  <key>CFBundleIdentifier</key><string>io.github.hbrocean.retalian</string>
+  <key>CFBundleDocumentTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleTypeName</key><string>Archive</string>
+      <key>CFBundleTypeRole</key><string>Viewer</string>
+      <key>LSHandlerRank</key><string>Alternate</string>
+      <key>CFBundleTypeExtensions</key>
+      <array>
+        <string>zip</string>
+        <string>7z</string>
+        <string>rar</string>
+        <string>tar</string>
+        <string>gz</string>
+        <string>tgz</string>
+        <string>bz2</string>
+        <string>xz</string>
+        <string>cab</string>
+        <string>iso</string>
+      </array>
+    </dict>
+  </array>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundleName</key><string>{APP}</string>
   <key>CFBundlePackageType</key><string>APPL</string>

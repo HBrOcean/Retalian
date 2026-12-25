@@ -14,6 +14,7 @@ public partial class MainWindow : Window
     private readonly ArchiveEngine _engine = new();
     private ArchiveInfo? _info;
     private string? _currentPath;
+    private string? _pendingOpen;
     private bool _working;
     private CancellationTokenSource? _cts;
     private CancellationTokenSource? _loadCts;
@@ -26,13 +27,65 @@ public partial class MainWindow : Window
         AddHandler(DragDrop.DragEnterEvent, OnDragEnter);
         AddHandler(DragDrop.DropEvent, OnDrop);
 
-        // 支持命令行直接打开：Retalian --open <压缩包>
-        var args = Environment.GetCommandLineArgs();
-        var i = Array.IndexOf(args, "--open");
-        if (i >= 0 && i + 1 < args.Length && File.Exists(args[i + 1]))
+        // 支持命令行直接打开：Retalian --open <压缩包>，以及双击关联文件时传入的裸路径 Retalian <压缩包>
+        _pendingOpen = ResolveStartupFile(Environment.GetCommandLineArgs());
+        Opened += async (_, _) =>
         {
-            var path = args[i + 1];
-            Opened += async (_, _) => await LoadFileAsync(path);
+            var path = _pendingOpen;
+            _pendingOpen = null;
+            if (path != null) await LoadFileAsync(path);
+        };
+    }
+
+    // 系统文件打开事件（macOS Finder 双击/打开方式）在窗口已显示后到达时直接载入
+    public void OpenArchive(string path)
+    {
+        if (!IsVisible)
+        {
+            _pendingOpen = path;
+            return;
+        }
+        _ = LoadFileAsync(path);
+    }
+
+    private static string? ResolveStartupFile(string[] args)
+    {
+        for (var i = 1; i < args.Length; i++)
+        {
+            var arg = args[i];
+            if (arg == "--open")
+            {
+                if (i + 1 < args.Length && TryResolveExistingFile(args[i + 1], out var opened)) return opened;
+                i++;
+                continue;
+            }
+            if (arg.StartsWith("--open=", StringComparison.Ordinal))
+            {
+                if (TryResolveExistingFile(arg["--open=".Length..], out var opened)) return opened;
+                continue;
+            }
+            if (arg.StartsWith("--", StringComparison.Ordinal)) continue;
+            if (TryResolveExistingFile(arg, out var path)) return path;
+        }
+        return null;
+    }
+
+    private static bool TryResolveExistingFile(string value, out string path)
+    {
+        path = "";
+        var candidate = value.Trim().Trim('"');
+        if (candidate.Length == 0) return false;
+        if (Uri.TryCreate(candidate, UriKind.Absolute, out var uri) && uri.IsFile)
+            candidate = uri.LocalPath;
+        try
+        {
+            if (!File.Exists(candidate)) return false;
+            path = Path.GetFullPath(candidate);
+            return true;
+        }
+        catch
+        {
+            return false;
         }
     }
 
